@@ -24,7 +24,9 @@ emits attribution only.
 It pushes OTLP/JSON to the existing authenticated collector ingress — no new
 port, router or credential. Endpoint and bearer are read from
 `GITAI_OTEL_ENDPOINT` / `GITAI_OTEL_HEADERS`, falling back to the `env` block of
-`~/.claude/settings.json` so the bearer has exactly one home on the machine.
+`~/.claude/settings.json` so the bearer has exactly one home on the machine. When that
+block has no `OTEL_EXPORTER_OTLP_HEADERS`, the exporter runs Claude Code's
+`otelHeadersHelper` command instead and sends the JSON headers it prints.
 
 The collector is published on a NetBird address only, so the systemd unit skips
 the run when the tunnel is down rather than failing against a dead endpoint.

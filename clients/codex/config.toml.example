@@ -8,25 +8,22 @@ runtime_metrics = true
 [otel]
 log_user_prompt = false
 environment = "dev"
+# Codex sends config values as written: it does not expand ${OTEL_AUTH_TOKEN}, and a literal
+# token in this file is a token in every backup or dotfiles repo that copies it. Point
+# headers_helper (Codex 0.170+) at a command that prints a JSON object of headers, e.g.
+# {"Authorization": "Bearer <OTEL_AUTH_TOKEN>"} read from a keyring. Codex reruns it every
+# 29 minutes and sends its headers on all three exporters below.
+headers_helper = "/path/to/otel-headers"
 # Each signal needs its complete OTLP/HTTP path.
 
 [otel.exporter."otlp-http"]
 endpoint = "http://localhost:4318/v1/logs"
 protocol = "binary"
 
-[otel.exporter."otlp-http".headers]
-Authorization = "Bearer ${OTEL_AUTH_TOKEN}"
-
 [otel.trace_exporter."otlp-http"]
 endpoint = "http://localhost:4318/v1/traces"
 protocol = "binary"
 
-[otel.trace_exporter."otlp-http".headers]
-Authorization = "Bearer ${OTEL_AUTH_TOKEN}"
-
 [otel.metrics_exporter."otlp-http"]
 endpoint = "http://localhost:4318/v1/metrics"
 protocol = "binary"
-
-[otel.metrics_exporter."otlp-http".headers]
-Authorization = "Bearer ${OTEL_AUTH_TOKEN}"

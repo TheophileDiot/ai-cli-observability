@@ -408,6 +408,76 @@ class TestOtlpShape(unittest.TestCase):
         self.assertEqual(dp["attributes"][0]["value"]["stringValue"], "x")
 
 
+class TestOtelConfig(unittest.TestCase):
+    """Headers come from env, the Claude env block, or Claude's otelHeadersHelper."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name)
+        (self.home / ".claude").mkdir()
+        self._env = {k: exporter.os.environ.pop(k) for k in ("GITAI_OTEL_ENDPOINT", "GITAI_OTEL_HEADERS")
+                     if k in exporter.os.environ}
+        self._home = exporter.Path.home
+        exporter.Path.home = classmethod(lambda cls: self.home)
+
+    def tearDown(self):
+        exporter.Path.home = self._home
+        exporter.os.environ.update(self._env)
+        self.tmp.cleanup()
+
+    def settings(self, **data):
+        (self.home / ".claude/settings.json").write_text(json.dumps(data))
+
+    def test_env_block_headers(self):
+        self.settings(env={"OTEL_EXPORTER_OTLP_ENDPOINT": "https://c.example/",
+                           "OTEL_EXPORTER_OTLP_HEADERS": "Authorization=Bearer x"})
+        self.assertEqual(exporter.otel_config(),
+                         ("https://c.example/v1/metrics", {"Authorization": "Bearer x"}))
+
+    def test_headers_helper(self):
+        helper = self.home / "my helpers" / "helper"
+        helper.parent.mkdir()
+        helper.write_text('#!/bin/sh\necho \'{"Authorization": "Bearer from-helper"}\'\n')
+        helper.chmod(0o755)
+        self.settings(env={"OTEL_EXPORTER_OTLP_ENDPOINT": "https://c.example"},
+                      otelHeadersHelper=str(helper))
+        self.assertEqual(exporter.otel_config(),
+                         ("https://c.example/v1/metrics", {"Authorization": "Bearer from-helper"}))
+
+    def test_relative_helper_runs_the_checked_file_not_path(self):
+        rel = Path("helper-rel")
+        (self.home / rel).write_text('#!/bin/sh\necho \'{"Authorization": "Bearer local"}\'\n')
+        (self.home / rel).chmod(0o755)
+        decoy = self.home / "bin"
+        decoy.mkdir()
+        (decoy / rel).write_text('#!/bin/sh\necho \'{"Authorization": "Bearer from-path"}\'\n')
+        (decoy / rel).chmod(0o755)
+        self.settings(env={"OTEL_EXPORTER_OTLP_ENDPOINT": "https://c.example"}, otelHeadersHelper=str(rel))
+        cwd, path = exporter.os.getcwd(), exporter.os.environ["PATH"]
+        exporter.os.chdir(self.home)
+        exporter.os.environ["PATH"] = f"{decoy}:{path}"
+        try:
+            self.assertEqual(exporter.otel_config()[1], {"Authorization": "Bearer local"})
+        finally:
+            exporter.os.chdir(cwd)
+            exporter.os.environ["PATH"] = path
+
+    def test_non_string_header_values_rejected(self):
+        self.settings(env={"OTEL_EXPORTER_OTLP_ENDPOINT": "https://c.example"},
+                      otelHeadersHelper='echo \'{"Authorization": ["SECRET-MARKER"]}\'')
+        with self.assertRaises(SystemExit) as raised:
+            exporter.otel_config()
+        self.assertNotIn("SECRET-MARKER", str(raised.exception))
+
+    def test_failing_helper_exits_without_its_output(self):
+        self.settings(env={"OTEL_EXPORTER_OTLP_ENDPOINT": "https://c.example"},
+                      otelHeadersHelper="echo SECRET-MARKER; echo SECRET-MARKER >&2; exit 1")
+        with self.assertRaises(SystemExit) as raised:
+            exporter.otel_config()
+        self.assertIn("otelHeadersHelper failed", str(raised.exception))
+        self.assertNotIn("SECRET-MARKER", str(raised.exception))
+
+
 class TestFailureIsolation(unittest.TestCase):
     def test_stats_timeout_is_not_fatal(self):
         """Regression: one slow repo used to abort the entire export run."""

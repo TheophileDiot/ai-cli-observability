@@ -157,11 +157,31 @@ def collect(payloads, repo_name, forge, data):
 def otel_config():
     endpoint = os.environ.get("GITAI_OTEL_ENDPOINT")
     headers = os.environ.get("GITAI_OTEL_HEADERS")
+    helper = None
     if not (endpoint and headers):
-        # Single source of truth for the bearer: the Claude Code env block.
-        env = json.load(open(Path.home() / ".claude/settings.json")).get("env", {})
+        # Single source of truth for the bearer: the Claude Code settings, either its env block
+        # or the otelHeadersHelper command that keeps the token out of the file.
+        settings = json.load(open(Path.home() / ".claude/settings.json"))
+        env = settings.get("env", {})
         endpoint = endpoint or env.get("OTEL_EXPORTER_OTLP_ENDPOINT")
         headers = headers or env.get("OTEL_EXPORTER_OTLP_HEADERS")
+        helper = settings.get("otelHeadersHelper")
+    if endpoint and not headers and helper:
+        # Same contract as Claude Code: the command prints a JSON object of headers. An executable
+        # path runs as is (spaces allowed); anything else goes through the shell.
+        direct = os.path.isfile(helper) and os.access(helper, os.X_OK)
+        # abspath: the file that passed the check runs, never a PATH lookup of the same name.
+        run = subprocess.run([os.path.abspath(helper)] if direct else helper, shell=not direct,
+                             capture_output=True, text=True, timeout=30)
+        try:
+            hdrs = json.loads(run.stdout) if run.returncode == 0 else None
+        except json.JSONDecodeError:
+            hdrs = None
+        if not (isinstance(hdrs, dict) and all(isinstance(k, str) and isinstance(v, str)
+                                               for k, v in hdrs.items())):
+            # Never echo the helper's output: it may hold the credential.
+            sys.exit(f"otelHeadersHelper failed (exit {run.returncode}) or printed no JSON object of strings")
+        return endpoint.rstrip("/") + "/v1/metrics", hdrs
     if not (endpoint and headers):
         sys.exit("no OTLP endpoint/headers: set GITAI_OTEL_ENDPOINT + GITAI_OTEL_HEADERS")
     hdrs = {}

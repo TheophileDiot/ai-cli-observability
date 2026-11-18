@@ -1,0 +1,24 @@
+# Default ruleset plus a rule for literal bearer tokens in any value, which the default rules
+# miss: `Authorization = "Bearer …"` (Codex TOML), `Authorization=Bearer …`
+# (OTEL_EXPORTER_OTLP_HEADERS), `AUTH_HEADER = "Bearer …"`, `Authorization: Bearer …` (YAML, HTTP).
+# Client examples here use `${OTEL_AUTH_TOKEN}`; `${VAR}`, `<token>` and short prose do not match.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "bearer-token-literal"
+description = "Literal bearer token in any value (headers, env vars, configs)"
+regex = '''(?i)\bbearer(?:\s+|%20)([\w.~+/-]{20,}=*)'''
+secretGroup = 1
+entropy = 3.0
+keywords = ["bearer"]
+
+# Test fixtures: tokens marked fake.
+[[rules.allowlists]]
+regexes = ['''(?i)fake''']
+
+# The abcdef… sample in scripts/tests/test_check_no_sensitive.py: that exact value, in that file only.
+[[rules.allowlists]]
+condition = "AND"
+paths = ['''^scripts/tests/test_check_no_sensitive\.py$''']
+regexes = ['''^abcdefghijklmnopqrstuvwx$''']
