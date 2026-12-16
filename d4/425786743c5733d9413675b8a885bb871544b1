@@ -1,0 +1,26 @@
+scripts/smoke_pricing.py
+  s_123a04fa05d3ed::t_d3682e36cd70a2 25-29
+pricing-exporter/exporter.py
+  s_123a04fa05d3ed::t_fce2232ec40a02 37-42,293-295
+  s_123a04fa05d3ed::t_91c862053708ce 31-32
+collector/config.yaml
+  s_123a04fa05d3ed::t_fce2232ec40a02 29,47-49,88-89,101,103
+pricing-exporter/tests/test_pricing.py
+  s_123a04fa05d3ed::t_7835d8072de982 36-38,87,95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d4425786743c5733d9413675b8a885bb871544b1",
+  "prompts": {},
+  "sessions": {
+    "s_123a04fa05d3ed": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a273cc-b61d-7121-8a38-a97e680459ca",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "TheophileDiot <tdiot@bunkerity.com>"
+    }
+  }
+}
