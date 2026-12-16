@@ -33,6 +33,9 @@ class PricingTests(unittest.TestCase):
             "GPT54_MINI_IN": "0.75",
             "GPT54_MINI_CACHED": "0.075",
             "GPT54_MINI_OUT": "4.5",
+            "GPT63_ASTRA_IN": "8",
+            "GPT63_ASTRA_CACHED": "0.4",
+            "GPT63_ASTRA_OUT": "40",
             "GPT62_ASTRA_IN": "8",
             "GPT62_ASTRA_CACHED": "0.4",
             "GPT62_ASTRA_OUT": "40",
@@ -81,7 +84,7 @@ class PricingTests(unittest.TestCase):
             self.assertAlmostEqual(terra_prices[direction], price)
         sources = exporter.db.execute(
             "SELECT model, source FROM model_pricing"
-            " WHERE model IN ('gpt-5.6-sol', 'gpt-5.6-terra')"
+            " WHERE model IN ('gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-6.3-astra')"
             " GROUP BY model, source ORDER BY model"
         ).fetchall()
         self.assertEqual(
@@ -89,6 +92,7 @@ class PricingTests(unittest.TestCase):
             [
                 ("gpt-5.6-sol", "openai-official"),
                 ("gpt-5.6-terra", "openai-official"),
+                ("gpt-6.3-astra", "openai-official"),
             ],
         )
 

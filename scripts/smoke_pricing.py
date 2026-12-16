@@ -22,6 +22,11 @@ def check(collector_url, logs_url, dashboard_path, token, logs_auth=None):
         "output_token_count": 100,
     }
     cases = [
+        ("gpt63-astra", "gpt-6.3-astra", {}, 0.01068),
+        ("dated-gpt63-astra", "gpt-6.3-astra-2026-12-14", {}, 0.01068),
+        ("gpt63-priority", "gpt-6.3-astra", {"service_tier": "priority"}, 0.02136),
+        ("gpt63-flex", "gpt-6.3-astra", {"service_tier": "flex"}, None),
+        ("gpt63-ultrafast", "gpt-6.3-astra", {"service_tier": "ultrafast"}, None),
         ("gpt62-astra", "gpt-6.2-astra", {}, 0.01068),
         ("dated-gpt62-astra", "gpt-6.2-astra-2026-11-18", {}, 0.01068),
         ("gpt62-sol", "gpt-6.2-sol", {}, 0.00267),
